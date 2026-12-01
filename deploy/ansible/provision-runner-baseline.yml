@@ -19,7 +19,7 @@
         image: 192.168.86.100:30500/shirone/ssr@sha256:7c4c40f94ba27209cb45aad5ab3c8b0acf44ec4b89aa6b8b216bc0db21e382d0
     shirone_baseline_probe:
       query: MangoHud
-      url: /posts/tech/linux_desktop/mangohud-cpu%E5%8A%9F%E8%80%97%E4%B8%8D%E6%98%BE%E7%A4%BA%E6%8E%92%E6%9F%A5rapl%E6%9D%83%E9%99%90%E4%B8%8Ecapability%E8%BE%B9%E7%95%8C/
+      url: /posts/dw6f/
   tasks:
     - name: Require fixed paths and explicit confirmation
       ansible.builtin.assert:
