@@ -18,7 +18,7 @@ REPO = 'Hyperbola-QAQ/shirone_strapi'
 WORKFLOW = REPO + '/.github/workflows/shirone-release.yml'
 HASH = re.compile(r'^[0-9a-f]{40}$')
 DIGEST = re.compile(r'^sha256:[0-9a-f]{64}$')
-DEST_CERT_DIR = Path('/etc/docker/certs.d/192.168.86.100:30500')
+DEST_CERT_DIR = Path('/etc/docker/certs.d/harbor.hyperbola.cc')
 
 
 def require(condition, message):
@@ -29,6 +29,9 @@ def require(condition, message):
 def destination_cert_dir():
     # Reuse only the administrator-managed CA directory. Reject symlinks,
     # group/world-writable paths, client keys and unexpected files.
+    if not DEST_CERT_DIR.exists() and not DEST_CERT_DIR.is_symlink():
+        # Harbor uses the system TLS trust store unless an operator installed a dedicated CA.
+        return None
     directory = DEST_CERT_DIR.lstat()
     require(stat.S_ISDIR(directory.st_mode) and directory.st_uid == 0 and not directory.st_mode & 0o022,
             'destination certificate directory must be root-owned and protected')
@@ -60,7 +63,7 @@ def check(component, source, signer, digest, apply=False):
     require(bool(HASH.fullmatch(source)) and bool(HASH.fullmatch(signer)), 'full trusted commit hashes required')
     require(bool(DIGEST.fullmatch(digest)), 'full SHA-256 digest required')
     src = f'ghcr.io/hyperbola-qaq/shirone-{component}@{digest}'
-    dst_repo = f'192.168.86.100:30500/shirone/{component}'
+    dst_repo = f'harbor.hyperbola.cc/shirone/{component}'
     subprocess.run(['gh', 'attestation', 'verify', f'oci://{src}', '--repo', REPO,
                     '--signer-workflow', WORKFLOW, '--source-ref', 'refs/heads/main',
                     '--source-digest', source, '--signer-digest', signer,
@@ -75,7 +78,7 @@ def check(component, source, signer, digest, apply=False):
     tag = 'candidate-' + uuid.uuid4().hex
     target = f'{dst_repo}:{tag}'
     print(f'Copying to staging tag {target}; failures may leave this tag behind.', flush=True)
-    subprocess.run(['skopeo', 'copy', '--all', '--preserve-digests', '--dest-cert-dir', cert_dir,
+    subprocess.run(['skopeo', 'copy', '--all', '--preserve-digests', *(['--dest-cert-dir', cert_dir] if cert_dir else []),
                     f'docker://{src}', f'docker://{target}'], check=True)
     assert_digest(inspect(f'docker://{dst_repo}@{digest}', cert_dir), digest)
     assert_digest(inspect(f'docker://{target}', cert_dir), digest)

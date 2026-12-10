@@ -15,7 +15,7 @@ spec.loader.exec_module(p)
 SOURCE, DEPLOYMENT, SIGNER = 'a' * 40, 'b' * 40, 'c' * 40
 UID = '11111111-2222-3333-4444-555555555555'
 DIGESTS = {n: 'sha256:' + c * 64 for n, c in zip(p.env.COMPONENTS, '123')}
-OLD = '192.168.86.100:30500/shirone/cms@sha256:' + '9' * 64
+OLD = 'harbor.hyperbola.cc/shirone/cms@sha256:' + '9' * 64
 
 
 class Guards(unittest.TestCase):

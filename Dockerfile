@@ -1,5 +1,5 @@
 # Override NODE_IMAGE with the equivalent verified Node image in another registry.
-ARG NODE_IMAGE=192.168.86.100:30500/ca-clean/node@sha256:4de898ca0d4e1f2169d9b846df3710f29f6787fd3131211e2e74a7898c0528cc
+ARG NODE_IMAGE=harbor.hyperbola.cc/ca-clean/node@sha256:4de898ca0d4e1f2169d9b846df3710f29f6787fd3131211e2e74a7898c0528cc
 FROM ${NODE_IMAGE} AS build
 WORKDIR /app
 ENV NPM_CONFIG_REGISTRY=https://registry.npmmirror.com/ \

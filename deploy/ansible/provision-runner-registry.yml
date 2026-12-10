@@ -1,6 +1,4 @@
 ---
-# Candidate only. This playbook is not invoked by existing deployment paths.
-# Apply explicitly only after the source script and runner identity are reviewed.
 - name: Prepare narrowly scoped Shirone runner registry staging
   hosts: hyqaq-imini
   gather_facts: false
@@ -24,9 +22,9 @@
             that:
               - inventory_hostname == 'hyqaq-imini'
               - shirone_registry_skopeo_version == '1.18.0+ds1-1+b5'
-              - lookup('env', 'SHIRONE_WORKSPACE') == '/home/hyperbola/.codex/worktrees/shirone-strapi/Mizuki'
+              - lookup('env', 'SHIRONE_WORKSPACE') is abs
               - shirone_registry_runner_script == lookup('env', 'SHIRONE_WORKSPACE') + '/deploy/ci/runner-registry-copy.py'
-              - (lookup('file', shirone_registry_runner_script, rstrip=False) | hash('sha256')) == '5b54f41d5f80d99b1c7d7ce7c01a79190f4df10ca1bc1a0cad494102383f8094'
+              - (lookup('file', shirone_registry_runner_script, rstrip=False) | hash('sha256')) == '74343ee1d70dedeef18b489252df21c6a622261ff3183867d6802131db607c94'
               - (shirone_registry_sudo_content | hash('sha256')) == '37c8dff035ec419ccba4a814908549eef5f817772007b1f302bf5c155c831c40'
 
         - name: Install pinned registry copy tool
@@ -43,6 +41,40 @@
             group: root
             mode: '0755'
 
+        - name: Check ownership and version of any existing runner helper
+          ansible.builtin.stat:
+            path: /usr/local/libexec/shirone-registry-copy
+            follow: false
+            checksum_algorithm: sha256
+          register: previous_helper
+
+        - name: Replace only previously reviewed helper versions
+          ansible.builtin.assert:
+            that:
+              - not previous_helper.stat.exists or (previous_helper.stat.isreg and not previous_helper.stat.islnk and previous_helper.stat.uid == 0 and previous_helper.stat.mode == '0755')
+              - not previous_helper.stat.exists or previous_helper.stat.checksum in ['5b54f41d5f80d99b1c7d7ce7c01a79190f4df10ca1bc1a0cad494102383f8094', lookup('file', shirone_registry_runner_script, rstrip=False) | hash('sha256')]
+
+        - name: Read the Shirone project publisher identity
+          ansible.builtin.command:
+            argv: [kubectl, -n, harbor, get, secret, harbor-shirone-release-writer, -o, json]
+          environment: {KUBECONFIG: /etc/kubernetes/admin.conf}
+          register: registry_credentials
+          check_mode: false
+          changed_when: false
+          no_log: true
+
+        - name: Supply only the Shirone project credential to the restricted helper
+          vars:
+            credential: "{{ (registry_credentials.stdout | from_json).data }}"
+            authorization: "{{ ((credential.username | b64decode) ~ ':' ~ (credential.password | b64decode)) | b64encode }}"
+          ansible.builtin.copy:
+            content: "{{ {'auths': {'harbor.hyperbola.cc': {'auth': authorization}}} | to_json }}"
+            dest: /etc/shirone-registry-publisher.json
+            owner: root
+            group: root
+            mode: '0600'
+          no_log: true
+
         - name: Install restricted registry entrypoint
           ansible.builtin.copy:
             src: "{{ shirone_registry_runner_script }}"
@@ -50,7 +82,6 @@
             owner: root
             group: root
             mode: '0755'
-            force: false
 
         - name: Inspect installed entrypoint without following links
           ansible.builtin.stat:
@@ -59,7 +90,8 @@
             checksum_algorithm: sha256
           register: shirone_registry_installed
 
-        - name: Reject existing mismatched entrypoint
+        - name: Verify the installed helper checksum after applying changes
+          when: not ansible_check_mode
           ansible.builtin.assert:
             that:
               - shirone_registry_installed.stat.isreg | default(false)

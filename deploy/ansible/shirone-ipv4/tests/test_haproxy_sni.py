@@ -11,7 +11,7 @@ import uuid
 from pathlib import Path
 from jinja2 import Environment, StrictUndefined
 
-IMAGE = '192.168.86.100:30500/ca-clean/haproxy:6cfd14c4e904-20261021'
+IMAGE = 'harbor.hyperbola.cc/ca-clean/haproxy:6cfd14c4e904-20261021'
 TEMPLATE = Path(__file__).resolve().parents[1] / 'haproxy-sni.cfg.j2'
 PROXY = b'\r\n\r\n\0\r\nQUIT\n'
 

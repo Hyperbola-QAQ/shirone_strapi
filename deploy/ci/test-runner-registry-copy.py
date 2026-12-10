@@ -28,7 +28,7 @@ class RestrictedCopyTests(unittest.TestCase):
         self.archive_digest = 'sha256:' + hashlib.sha256(self.archive.read_bytes()).hexdigest()
         self.raw_manifest = b'{"schemaVersion":2}'
         self.manifest_digest = 'sha256:' + hashlib.sha256(self.raw_manifest).hexdigest()
-        self.auth = base64.b64encode(b'ca-image-maintenance:SYNTHETIC_SECRET').decode()
+        self.auth = base64.b64encode(b'robot$shirone+shirone-release-writer:SYNTHETIC_SECRET').decode()
         self.calls = []
 
     def skopeo(self, args, **kwargs):
@@ -69,15 +69,18 @@ class RestrictedCopyTests(unittest.TestCase):
                 registry.copy(123, 'cms', 'sha256:' + '0' * 64, self.manifest_digest, os.getuid())
             authorization.assert_not_called()
 
-    def test_root_only_containerd_authorization_parses_without_printing(self):
-        fixture = self.root / 'hosts.toml'
-        fixture.write_text('[host."https://' + registry.REGISTRY + '".header]\n'
-                           'authorization = ["Basic ' + self.auth + '"]\n')
+    def test_root_only_project_credential_parses_without_printing(self):
+        fixture = self.root / 'publisher.json'
+        fixture.write_text(json.dumps({'auths': {registry.REGISTRY: {'auth': self.auth}}}))
         fixture.chmod(0o600)
         raw_stat = fixture.stat()
         protected = SimpleNamespace(st_mode=raw_stat.st_mode, st_uid=0, st_size=raw_stat.st_size)
-        with patch.object(registry, 'HOSTS', str(fixture)), patch.object(registry.os, 'fstat', return_value=protected):
+        with patch.object(registry, 'AUTHFILE', str(fixture)), patch.object(registry.os, 'fstat', return_value=protected):
             self.assertEqual(registry.read_authorization(), self.auth)
+            other = base64.b64encode(b'other:SYNTHETIC_SECRET').decode()
+            fixture.write_text(json.dumps({'auths': {registry.REGISTRY: {'auth': other}}}))
+            with self.assertRaises(ValueError):
+                registry.read_authorization()
 
     def test_refuses_symlink_and_unapproved_component(self):
         self.archive.unlink()

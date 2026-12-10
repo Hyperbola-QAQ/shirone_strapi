@@ -40,7 +40,7 @@ esac
 [[ "$component" == cms || "$component" == ssr ]] || { echo 'invalid component' >&2; exit 2; }
 [[ "$mode" == preview || "$mode" == --apply ]] || { echo 'invalid mode' >&2; exit 2; }
 [[ "$expected_commit" =~ ^[0-9a-f]{40}$ && "$deployment_uid" =~ ^[0-9a-f-]{36}$ ]] || { echo 'invalid commit or UID' >&2; exit 2; }
-image_pattern="^192\\.168\\.86\\.100:30500/shirone/${component}@sha256:[0-9a-f]{64}$"
+image_pattern="^harbor\\.hyperbola\\.cc/shirone/${component}@sha256:[0-9a-f]{64}$"
 [[ "$previous_image" =~ $image_pattern && "$target_image" =~ $image_pattern && "$previous_image" != "$target_image" ]] || { echo 'invalid image digest' >&2; exit 2; }
 repo_root=$(git rev-parse --show-toplevel)
 cd "$repo_root"

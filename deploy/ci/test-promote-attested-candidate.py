@@ -18,7 +18,7 @@ SRC = 'a' * 40
 DEPLOY = 'b' * 40
 SIGNER = 'c' * 40
 UID = '12345678-1234-1234-1234-123456789abc'
-PREFIX = '192.168.86.100:30500/shirone/cms@'
+PREFIX = 'harbor.hyperbola.cc/shirone/cms@'
 OLD = PREFIX + 'sha256:' + 'd' * 64
 NEW = PREFIX + DIGEST
 

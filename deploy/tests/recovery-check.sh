@@ -2,7 +2,7 @@
 # Synthetic recovery check: local disposable PostgreSQL and synthetic uploads.
 # It never contacts a cluster, reads existing databases or accesses existing PVCs.
 set -eu
-postgres_image=${POSTGRES_TEST_IMAGE:-192.168.86.100:30500/ca-clean/postgresql:18.4-system-trixie}
+postgres_image=${POSTGRES_TEST_IMAGE:-harbor.hyperbola.cc/ca-clean/postgresql:18.4-system-trixie}
 test_dir=$(mktemp -d /tmp/shirone-recovery-check.XXXXXX)
 container_name="shirone-recovery-check-$$"
 cleanup() {

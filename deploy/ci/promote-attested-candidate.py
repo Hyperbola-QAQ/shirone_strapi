@@ -29,7 +29,7 @@ def promote(component, source, deployment, signer, uid, old, target, apply=False
     require(component in ('cms', 'ssr'), 'unsupported component')
     require(all(COMMIT.fullmatch(item) for item in (source, deployment, signer)), 'full commits required')
     require(bool(UID.fullmatch(uid)), 'full deployment UID required')
-    pattern = rf'192\.168\.86\.100:30500/shirone/{component}@(sha256:[0-9a-f]{{64}})'
+    pattern = rf'harbor\.hyperbola\.cc/shirone/{component}@(sha256:[0-9a-f]{{64}})'
     old_match, target_match = re.fullmatch(pattern, old), re.fullmatch(pattern, target)
     require(old_match is not None and target_match is not None and old != target, 'invalid or unchanged image')
     digest = target_match.group(1)

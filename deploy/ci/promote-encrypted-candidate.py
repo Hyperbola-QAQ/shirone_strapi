@@ -80,7 +80,7 @@ def validate_chain(component, source, deployment, digests):
                 'unexpected deployment')
         containers = doc['spec']['template']['spec']['containers']
         require(len(containers) == 1 and containers[0]['name'] == item, 'unexpected containers')
-        target = f'192.168.86.100:30500/shirone/{item}@{digests[item]}'
+        target = f'harbor.hyperbola.cc/shirone/{item}@{digests[item]}'
         require(containers[0]['image'] != target, 'unchanged image')
         containers[0]['image'] = target
         require(desired == after, 'manifest changes exceed verified image')
@@ -122,8 +122,8 @@ def promote(component, source, deployment, signer, uid, old, metadata, ciphertex
     require(bool(UID.fullmatch(uid)), 'deployment UID required')
     require(set(digests) == set(env.COMPONENTS) and all(env.DIGEST.fullmatch(x) for x in digests.values()),
             'all three independently reviewed image digests are required')
-    pattern = rf'192\.168\.86\.100:30500/shirone/{component}@sha256:[0-9a-f]{{64}}'
-    target = f'192.168.86.100:30500/shirone/{component}@{digests[component]}'
+    pattern = rf'harbor\.hyperbola\.cc/shirone/{component}@sha256:[0-9a-f]{{64}}'
+    target = f'harbor.hyperbola.cc/shirone/{component}@{digests[component]}'
     require(bool(re.fullmatch(pattern, old)) and old != target, 'invalid old image')
     # Require *both* signed subjects. The signed metadata binds the exact
     # ciphertext hash, source, recipient and all three OCI manifest digests.
@@ -151,8 +151,8 @@ def promote(component, source, deployment, signer, uid, old, metadata, ciphertex
         if copy_image and not runner:
             # A fresh staging tag avoids overwriting another release. A failure
             # can leave that tag; an operator must review before cleanup.
-            tag = f'192.168.86.100:30500/shirone/{component}:candidate-{uuid.uuid4().hex}'
-            subprocess.run(['skopeo', 'copy', '--all', '--preserve-digests', '--dest-cert-dir', cert_dir,
+            tag = f'harbor.hyperbola.cc/shirone/{component}:candidate-{uuid.uuid4().hex}'
+            subprocess.run(['skopeo', 'copy', '--all', '--preserve-digests', *(['--dest-cert-dir', cert_dir] if cert_dir else []),
                             f'oci-archive:{image}', f'docker://{tag}'], check=True)
             registry.assert_digest(registry.inspect(f'docker://{tag}', cert_dir), digests[component])
         if not runner:

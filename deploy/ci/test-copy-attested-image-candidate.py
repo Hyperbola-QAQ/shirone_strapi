@@ -43,6 +43,11 @@ class CopyTests(unittest.TestCase):
             candidate.check(kwargs.get('component', 'cms'), kwargs.get('source', SOURCE),
                             kwargs.get('signer', SIGNER), kwargs.get('digest', DIGEST), kwargs.get('apply', False))
 
+    def test_absent_custom_ca_uses_system_trust(self):
+        with tempfile.TemporaryDirectory() as work:
+            with patch.object(candidate, 'DEST_CERT_DIR', Path(work) / 'missing'):
+                self.assertIsNone(candidate.destination_cert_dir())
+
     def test_default_is_read_only_and_pins_identity(self):
         self.check()
         self.assertEqual([c[:2] for c in self.calls], [['gh', 'attestation'], ['skopeo', 'inspect']])
@@ -61,8 +66,8 @@ class CopyTests(unittest.TestCase):
         self.assertIn('--all', copy)
         self.assertIn('--preserve-digests', copy)
         self.assertEqual(copy[copy.index('--dest-cert-dir') + 1], '/protected/ca')
-        self.assertTrue(copy[-1].startswith('docker://192.168.86.100:30500/shirone/ssr:candidate-'))
-        self.assertEqual(self.calls[3][-1], 'docker://192.168.86.100:30500/shirone/ssr@' + DIGEST)
+        self.assertTrue(copy[-1].startswith('docker://harbor.hyperbola.cc/shirone/ssr:candidate-'))
+        self.assertEqual(self.calls[3][-1], 'docker://harbor.hyperbola.cc/shirone/ssr@' + DIGEST)
         for inspect_call in self.calls[3:]:
             self.assertEqual(inspect_call[inspect_call.index('--cert-dir') + 1], '/protected/ca')
             self.assertNotIn('--tls-verify=false', inspect_call)

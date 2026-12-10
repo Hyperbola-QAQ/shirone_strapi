@@ -18,7 +18,7 @@ spec:
       securityContext: {runAsNonRoot: true, runAsUser: 1000, runAsGroup: 1000, fsGroup: 1000, seccompProfile: {type: RuntimeDefault}}
       containers:
         - name: search
-          image: 192.168.86.100:30500/shirone/meilisearch@sha256:cad32322d74319f2076f41828094774fbbacacff6bda32e317933293b76db616
+          image: harbor.hyperbola.cc/shirone/meilisearch@sha256:cad32322d74319f2076f41828094774fbbacacff6bda32e317933293b76db616
           ports: [{name: http, containerPort: 7700}]
           env:
             - {name: MEILI_ENV, value: production}
@@ -33,7 +33,7 @@ spec:
           resources: {requests: {cpu: 100m, memory: 256Mi}, limits: {memory: 1Gi}}
           securityContext: {allowPrivilegeEscalation: false, capabilities: {drop: [ALL]}}
         - name: restricted-key-reconciler
-          image: 192.168.86.100:30500/shirone/key-reconciler@sha256:fa6fee84b82c41931ad3096e75bce5f934eab3d6148c725f93fb58ae0da33546
+          image: harbor.hyperbola.cc/shirone/key-reconciler@sha256:fa6fee84b82c41931ad3096e75bce5f934eab3d6148c725f93fb58ae0da33546
           env:
             - {name: MEILI_URL, value: 'http://127.0.0.1:7700'}
           envFrom: [{secretRef: {name: shirone-search-keys}}]

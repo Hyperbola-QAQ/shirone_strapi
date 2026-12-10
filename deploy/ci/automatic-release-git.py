@@ -28,7 +28,7 @@ def commit_manifest(repo, component, expected_head, old, new):
     repo = Path(repo)
     if component not in ('cms', 'ssr') or not SHA.fullmatch(expected_head):
         raise ValueError('invalid release identity')
-    image = re.compile(rf'^192\.168\.86\.100:30500/shirone/{component}@sha256:[0-9a-f]{{64}}$')
+    image = re.compile(rf'^harbor\.hyperbola\.cc/shirone/{component}@sha256:[0-9a-f]{{64}}$')
     if not image.fullmatch(old) or not image.fullmatch(new) or old == new:
         raise ValueError('invalid image identity')
     if git(repo, 'status', '--porcelain', '--untracked-files=all'):

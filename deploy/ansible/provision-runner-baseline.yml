@@ -13,10 +13,10 @@
     shirone_baseline_components:
       cms:
         uid: 985c4d9a-ddef-4296-ad08-5d78954b971f
-        image: 192.168.86.100:30500/shirone/cms@sha256:9bd13c1ef7e0d033a7247df25af585ab8e49a949ff69c0b3d08fcda8a0154b34
+        image: harbor.hyperbola.cc/shirone/cms@sha256:9bd13c1ef7e0d033a7247df25af585ab8e49a949ff69c0b3d08fcda8a0154b34
       ssr:
         uid: 1001b2e1-019a-4a49-8d5a-0eba7b9de53e
-        image: 192.168.86.100:30500/shirone/ssr@sha256:7c4c40f94ba27209cb45aad5ab3c8b0acf44ec4b89aa6b8b216bc0db21e382d0
+        image: harbor.hyperbola.cc/shirone/ssr@sha256:7c4c40f94ba27209cb45aad5ab3c8b0acf44ec4b89aa6b8b216bc0db21e382d0
     shirone_baseline_probe:
       query: MangoHud
       url: /posts/tech/linux_desktop/mangohud-cpu%E5%8A%9F%E8%80%97%E4%B8%8D%E6%98%BE%E7%A4%BA%E6%8E%92%E6%9F%A5rapl%E6%9D%83%E9%99%90%E4%B8%8Ecapability%E8%BE%B9%E7%95%8C/

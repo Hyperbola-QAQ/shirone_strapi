@@ -88,7 +88,7 @@ def check(component, source, deployment, signer, digest):
         updated_containers = after[indices[0]]['spec']['template']['spec']['containers']
         require(len(containers) == len(updated_containers) == 1 and containers[0]['name'] == item, 'unexpected containers')
         internal = updated_containers[0]['image']
-        image_match = re.fullmatch(rf'192\.168\.86\.100:30500/shirone/{item}@(sha256:[0-9a-f]{{64}})', internal)
+        image_match = re.fullmatch(rf'harbor\.hyperbola\.cc/shirone/{item}@(sha256:[0-9a-f]{{64}})', internal)
         require(image_match is not None and containers[0]['image'] != internal, 'invalid or unchanged target image')
         containers[0]['image'] = internal
         require(candidate == after, 'manifest changes exceed the target image')

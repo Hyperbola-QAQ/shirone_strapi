@@ -30,7 +30,7 @@ def module(name):
 gate = module('automatic-release-gate')
 gitops = module('automatic-release-git')
 promotion = module('promote-encrypted-candidate')
-image_pattern = re.compile(r'^192\.168\.86\.100:30500/shirone/(cms|ssr)@sha256:[0-9a-f]{64}$')
+image_pattern = re.compile(r'^harbor\.hyperbola\.cc/shirone/(cms|ssr)@sha256:[0-9a-f]{64}$')
 
 # One reviewed transition changes only how the same pinned base is selected.
 # Keep exact Git object identities so this is not a general exemption for
@@ -259,7 +259,7 @@ class Adapter:
                     raise ValueError('isolated playbook copy differs')
                 manifest = (self.checkout / 'deploy/k8s' / f'{component}.yaml').read_text()
                 old = snapshot['components'][component]['image']
-                target = f"192.168.86.100:30500/shirone/{component}@{admission['manifests'][component]}"
+                target = f"harbor.hyperbola.cc/shirone/{component}@{admission['manifests'][component]}"
                 if manifest.count(old) != 1:
                     raise ValueError('unexpected preflight manifest')
                 (manifest_dir / f'{component}.yaml').write_text(manifest.replace(old, target))
@@ -276,7 +276,7 @@ class Adapter:
 
     def promote(self, component, admission, snapshot):
         old = snapshot['components'][component]['image']
-        target = f"192.168.86.100:30500/shirone/{component}@{admission['manifests'][component]}"
+        target = f"harbor.hyperbola.cc/shirone/{component}@{admission['manifests'][component]}"
         if old == target:
             return
         self.pending_commit = (component, self.head, old, target)
@@ -296,7 +296,7 @@ class Adapter:
 
     def verify(self, component, admission, snapshot):
         kubectl('rollout', 'status', f'deployment/shirone-{component}', '--timeout=180s')
-        expected = f"192.168.86.100:30500/shirone/{component}@{admission['manifests'][component]}"
+        expected = f"harbor.hyperbola.cc/shirone/{component}@{admission['manifests'][component]}"
         current = self._live(component)
         if current != {'uid': snapshot['components'][component]['uid'], 'image': expected}:
             raise ValueError('live image or deployment UID differs')
@@ -466,7 +466,7 @@ class Adapter:
         self._reconcile_pending_commit()
         for component in ('ssr', 'cms'):
             old = snapshot['components'][component]
-            target = f"192.168.86.100:30500/shirone/{component}@{admission['manifests'][component]}"
+            target = f"harbor.hyperbola.cc/shirone/{component}@{admission['manifests'][component]}"
             live = self._live(component)
             if live['uid'] != old['uid'] or live['image'] not in (old['image'], target):
                 raise ValueError('unknown live state; manual reconciliation required')
@@ -529,7 +529,7 @@ class Adapter:
     def finalize(self, admission, snapshot):
         components = {name: self._live(name) for name in ('cms', 'ssr')}
         for name, current in components.items():
-            expected = f"192.168.86.100:30500/shirone/{name}@{admission['manifests'][name]}"
+            expected = f"harbor.hyperbola.cc/shirone/{name}@{admission['manifests'][name]}"
             if current != {'uid': snapshot['components'][name]['uid'], 'image': expected}:
                 raise ValueError('deployment changed before release record update')
         self._write_record(admission['source'], components, snapshot['search_probe'])

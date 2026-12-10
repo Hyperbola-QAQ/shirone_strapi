@@ -18,7 +18,7 @@ Execution needs an independently installed and verified `skopeo`, authenticated
 GitHub CLI and GHCR/registry access through a secure external credential helper.
 The candidate does not accept, print, create or store credentials, and it never
 disables TLS verification. The controller's existing administrator-managed
-`/etc/docker/certs.d/192.168.86.100:30500/ca.crt` has been checked with curl
+`/etc/docker/certs.d/harbor.hyperbola.cc/ca.crt` has been checked with curl
 against the registry: TLS verification succeeds and the endpoint returns 401
 without authentication. On `--apply` the candidate requires that directory
 and the regular CA file to be root-owned and not group/world-writable, with

@@ -27,7 +27,7 @@ t=Environment(loader=FileSystemLoader(str(pathlib.Path(__file__).resolve().paren
 s=t.render(shirone_relay_runtime=p('run'),shirone_relay_hostnames=hosts,shirone_relay_listen=f'127.0.0.1:{relay_port}',shirone_relay_cert=p('server.crt'),shirone_relay_key=p('server.key'),shirone_relay_client_ca=p('ca.crt'),shirone_relay_origin_ca=p('ca.crt'),shirone_relay_upstream=f'127.0.0.1:{origin_port}')
 pos=s.rfind('}');s=s[:pos]+f' server {{ listen 127.0.0.1:{origin_port} ssl; ssl_certificate {p("server.crt")}; ssl_certificate_key {p("server.key")}; location / {{ add_header X-Received-Host $http_x_forwarded_host always; return 200 "origin ok"; }} }}\n'+s[pos:]
 (root/'nginx.conf').write_text(s)
-name='shirone-relay-check-'+str(os.getpid());image='192.168.86.100:30500/ca-clean/nginx-unprivileged:881a32046cbe-20261021'
+name='shirone-relay-check-'+str(os.getpid());image='harbor.hyperbola.cc/ca-clean/nginx-unprivileged:881a32046cbe-20261021'
 try:
  run('docker','run','-d','--rm','--name',name,'--network','host','-v',str(root)+':/work:rw',image,'nginx','-g','daemon off;','-c','/work/nginx.conf')
  for _ in range(30):

@@ -9,7 +9,7 @@ import unittest
 SCRIPT = Path(__file__).with_name('verify-provenance-candidate.py').resolve()
 OLD = 'sha256:' + 'a' * 64
 NEW = 'sha256:' + 'b' * 64
-PREFIX = '192.168.86.100:30500/shirone/cms@'
+PREFIX = 'harbor.hyperbola.cc/shirone/cms@'
 
 
 class CandidateTests(unittest.TestCase):

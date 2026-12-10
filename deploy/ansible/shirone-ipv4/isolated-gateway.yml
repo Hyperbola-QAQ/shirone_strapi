@@ -17,7 +17,7 @@
         that:
           - lookup('env', 'SHIRONE_WORKSPACE') | length > 0
           - shirone_gateway_source_uid is match('^[a-f0-9-]{36}$')
-          - shirone_gateway_source_image is match('^192\\.168\\.86\\.100:30500/ca-clean/gateway@sha256:[a-f0-9]{64}$')
+          - shirone_gateway_source_image is match('^harbor\\.hyperbola\\.cc/ca-clean/gateway@sha256:[a-f0-9]{64}$')
           - not (shirone_gateway_apply | bool and ansible_check_mode)
         quiet: true
     - name: Read namespace identities

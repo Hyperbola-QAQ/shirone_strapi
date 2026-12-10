@@ -286,7 +286,7 @@ token to `contents: read`. Review repository-wide permissions separately before
 activation. The candidate has neither been installed nor enabled.
 
 The exact current Node, PostgreSQL and Meilisearch inputs are pinned in the
-private `192.168.86.100:30500` registry, which a GitHub-hosted VM cannot reach.
+private `harbor.hyperbola.cc` registry, which a GitHub-hosted VM cannot reach.
 Before using a hosted runner, establish how it will obtain the exact reviewed
 images using a trusted accessible mirror, while preserving required versions,
 platforms and digest checks. Do not open the private registry to the internet
