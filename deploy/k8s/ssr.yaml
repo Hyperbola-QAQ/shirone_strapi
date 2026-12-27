@@ -16,7 +16,7 @@ spec:
       securityContext: {runAsNonRoot: true, runAsUser: 1000, runAsGroup: 1000, seccompProfile: {type: RuntimeDefault}}
       containers:
         - name: ssr
-          image: harbor.hyperbola.cc/shirone/ssr@sha256:1fc8962098122e7d6f5fd0b14a136e1b84271b593c442f915b534473d0524ad0
+          image: harbor.hyperbola.cc/shirone/ssr@sha256:8efd8711af296e3dc4ee9c717a40d4447f09de111d978aa7f3326c288c28a435
           ports: [{name: http, containerPort: 4321}]
           env:
             - {name: HOST, value: '0.0.0.0'}
