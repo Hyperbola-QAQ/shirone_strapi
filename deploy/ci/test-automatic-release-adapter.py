@@ -25,6 +25,32 @@ fixture = load('test-provenance-candidate')
 
 
 class LocalTargetTests(unittest.TestCase):
+    def test_shirone_220_requires_the_tested_parent_and_only_the_review(self):
+        source = 'b' * 40
+        baseline = mod.SHIRONE_220_BASELINE
+        parent = mod.SHIRONE_220_SOURCE
+        files = sorted(mod.SHIRONE_220_REVIEW)
+
+        def accepted(previous=baseline, parents=(parent,), changed=files):
+            def git(*args):
+                if args == ('rev-list', '--parents', '-n', '1', source):
+                    return ' '.join([source, *parents])
+                self.assertEqual(args, ('diff', '--no-renames', '--name-only', parent, source, '--'))
+                return '\n'.join(changed)
+            return mod.reviewed_shirone_220_transition(git, previous, source)
+
+        self.assertTrue(accepted())
+        self.assertFalse(accepted(previous='c' * 40))
+        self.assertFalse(accepted(parents=('c' * 40,)))
+        self.assertFalse(accepted(parents=(parent, 'c' * 40)))
+        self.assertFalse(accepted(changed=files[:-1]))
+        for path in ['cms/src/api/schema.json', 'cms/pnpm-lock.yaml', 'Dockerfile', 'src/live.config.ts']:
+            self.assertFalse(accepted(changed=files + [path]))
+
+        def unavailable(*args):
+            raise subprocess.CalledProcessError(1, args)
+        self.assertFalse(mod.reviewed_shirone_220_transition(unavailable, baseline, source))
+
     def test_project_name_only_accepts_no_other_package_change(self):
         old = '{"name": "shirone-strapi", "version": "1"}'
         new = '{"name": "shirone_strapi", "version": "1"}'

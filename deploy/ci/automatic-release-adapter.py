@@ -71,6 +71,30 @@ def project_name_only(old_package, new_package):
             new_package == old_package.replace(old_name, '"name": "shirone_strapi"', 1))
 
 
+# One tested Strapi 5.60.0 transition. The final signed commit must be the
+# direct child of the tested site commit and only add this review and tests.
+# See BASE-COMPATIBILITY.md for the old/new/old database verification.
+SHIRONE_220_BASELINE = 'f5e75a6a0d8914fd3a23934bef56ae900544869a'
+SHIRONE_220_SOURCE = '2c32ce720004ddcd5c5f3b775b5e30a560171685'
+SHIRONE_220_REVIEW = {
+    'deploy/ci/BASE-COMPATIBILITY.md',
+    'deploy/ci/automatic-release-adapter.py',
+    'deploy/ci/test-automatic-release-adapter.py',
+}
+
+
+def reviewed_shirone_220_transition(git, previous, source):
+    if previous != SHIRONE_220_BASELINE:
+        return False
+    try:
+        if git('rev-list', '--parents', '-n', '1', source).split() != [source, SHIRONE_220_SOURCE]:
+            return False
+        changed = git('diff', '--no-renames', '--name-only', SHIRONE_220_SOURCE, source, '--')
+        return set(changed.splitlines()) == SHIRONE_220_REVIEW
+    except subprocess.SubprocessError:
+        return False
+
+
 def command(*args, cwd=None, env=None):
     return subprocess.run(args, cwd=cwd, env=env, check=True, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True).stdout
 
@@ -208,8 +232,9 @@ class Adapter:
             new_package = self._git('show', f"{admission['source']}:package.json")
             if project_name_only(old_package, new_package):
                 changed_paths.remove('package.json')
-        if changed_paths and not reviewed_base_transition(self._git, previous['source'],
-                                                          admission['source'], changed_paths):
+        if (changed_paths and
+                not reviewed_base_transition(self._git, previous['source'], admission['source'], changed_paths) and
+                not reviewed_shirone_220_transition(self._git, previous['source'], admission['source'])):
             raise ValueError('CMS changed; automatic rollback compatibility is not established')
         components = {name: self._live(name) for name in ('cms', 'ssr')}
         if components != previous['components']:
