@@ -28,12 +28,22 @@ test('rejects stale or protected snapshots and strips private nested snapshot da
   const sanitized = { title: 'visible', published: '2025-01-01' };
   const doc = { documentId: '1', slug: 'one', body: 'Hello', metadata, publishedAt: '2025',
     rendered: { version: 1, html: '<p>Hello</p>', sourceHash: sourceHash('Hello', sanitized),
-      metadata: { headings: [], secret: 'private', frontmatter: { title: 'visible', words: 3, password: 'private', migration: { source: 'private' } } } } };
+      metadata: { renderer: 'shirones@0.1.7', headings: [], secret: 'private', frontmatter: { title: 'visible', words: 3, password: 'private', migration: { source: 'private' } } } } };
   const result = documentForSsr('posts', doc);
+  assert.equal(result.rendered.metadata.renderer, 'shirones@0.1.7');
   assert.equal(result.rendered.metadata.frontmatter.words, 3);
   assert.equal(result.rendered.metadata.frontmatter.password, undefined);
   assert.equal(result.rendered.metadata.secret, undefined);
   assert.equal(result.metadata.migration, undefined);
   assert.equal(documentForSsr('posts', { ...doc, body: 'changed' }).rendered, undefined);
   assert.equal(documentForSsr('posts', { ...doc, metadata: { ...metadata, encrypted: true, password: 'p' } }).rendered, undefined);
+});
+
+test('SSR receives Shirone visibility, license and moment protection fields only', () => {
+  const { publicMetadata } = require('../src/published-content');
+  const license = { name: 'Custom license', author: 'Writer' };
+  assert.deepEqual(publicMetadata('posts', { hidden: true, license, privateNote: 'omit' }), { hidden: true, license });
+  const protectedFields = { encrypted: true, password: 'test-only', passwordHint: 'hint' };
+  assert.deepEqual(publicMetadata('moments', { ...protectedFields, privateNote: 'omit' }), protectedFields);
+  assert.deepEqual(publicMetadata('series-items', protectedFields), {});
 });

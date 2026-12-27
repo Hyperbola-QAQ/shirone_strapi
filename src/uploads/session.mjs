@@ -29,15 +29,16 @@ export function verifyMediaToken(secret, token, slug, password, now = Date.now()
     return data.v === 1 && data.slug === slug && Number.isInteger(data.exp) && data.exp > Math.floor(now / 1000) && typeof data.nonce === "string" && equal(data.proof, mac(secret, `proof:${slug}\0${revision}\0${password}`));
   } catch { return false; }
 }
-export function documentHasSession(secret, cookies, doc, now = Date.now()) {
+export function documentHasSession(secret, cookies, doc, kind, now = Date.now()) {
   if (!doc?.slug || !doc?.metadata || doc.metadata.draft) return false;
   const pwd = doc.metadata.password;
   if (pwd === undefined || !String(pwd).trim()) return false;
-  const name = cookieName(doc.slug);
+  const scope = kind + ":" + doc.slug;
+  const name = cookieName(scope);
   for (const part of (cookies ?? "").split(";").slice(0, 64)) {
     const index = part.indexOf("=");
     if (index < 0 || part.slice(0, index).trim() !== name) continue;
-    if (verifyMediaToken(secret, part.slice(index + 1).trim(), doc.slug, String(pwd), now, `${doc.documentId ?? ""}\0${doc.updatedAt ?? ""}`)) return true;
+    if (verifyMediaToken(secret, part.slice(index + 1).trim(), scope, String(pwd), now, `${doc.documentId ?? ""}\0${doc.updatedAt ?? ""}`)) return true;
   }
   return false;
 }

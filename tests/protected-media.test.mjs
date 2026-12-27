@@ -16,8 +16,9 @@ test("protected media session is signed, unpredictable, scoped and expires", () 
   assert.equal(verifyMediaToken(secret, a + "x", "post-a", "password-a", now, "revision-one"), false);
   assert.equal(verifyMediaToken(secret, a, "post-a", "password-a", now, "revision-two"), false);
   const doc = { slug: "post-a", documentId: "id", updatedAt: "time", metadata: { password: "password-a" } };
-  const bound = createMediaToken(secret, "post-a", "password-a", now, "id\0time");
-  assert.equal(documentHasSession(secret, `${cookieName("post-a")}=${bound}`, doc, now), true);
-  assert.equal(documentHasSession(secret, `${cookieName("post-b")}=${bound}`, doc, now), false);
-  assert.equal(documentHasSession(secret, `${cookieName("post-a")}=${bound}`, { ...doc, metadata: { ...doc.metadata, draft: true } }, now), false);
+  const bound = createMediaToken(secret, "post:post-a", "password-a", now, "id\0time");
+  assert.equal(documentHasSession(secret, `${cookieName("post:post-a")}=${bound}`, doc, "post", now), true);
+  assert.equal(documentHasSession(secret, `${cookieName("post:post-a")}=${bound}`, doc, "moment", now), false);
+  assert.equal(documentHasSession(secret, `${cookieName("post:post-b")}=${bound}`, doc, "post", now), false);
+  assert.equal(documentHasSession(secret, `${cookieName("post:post-a")}=${bound}`, { ...doc, metadata: { ...doc.metadata, draft: true } }, "post", now), false);
 });

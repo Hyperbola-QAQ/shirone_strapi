@@ -13,3 +13,10 @@ test('sitemap reflects supplied published paths without accepting external URLs'
   assert.doesNotMatch(next,/%E4%B8%AD%E6%96%87/);
   assert.match(sitemapIndex(origin),/https:\/\/hyperbola\.cc\/sitemap-0\.xml/);
 });
+
+test('disabled sections are absent from the runtime sitemap, including nested pages', () => {
+  const document = sitemapDocument('https://hyperbola.cc/', ['/posts/visible/'], ['example'],
+    url => !new URL(url).pathname.startsWith('/series/'));
+  assert.doesNotMatch(document, /\/series\//);
+  assert.match(document, /\/posts\/visible\//);
+});

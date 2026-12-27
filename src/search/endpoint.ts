@@ -41,10 +41,10 @@ export const GET: APIRoute = async ({ url }) => {
       if (typeof hit.id !== "string" || !/^[a-zA-Z0-9]+$/.test(hit.id)) return null;
       const post = byId.get(hit.id);
       const m = post?.metadata || {};
-      if (!post || m.draft || m.encrypted || (m.password !== undefined && String(m.password).trim())) return null;
+      if (!post || m.draft || m.hidden || m.encrypted || (m.password !== undefined && String(m.password).trim())) return null;
       const permalink = typeof m.permalink === "string" ? m.permalink.trim().replace(/^\/+|\/+$/g, "") : "";
       const alias = typeof m.alias === "string" ? m.alias.trim().replace(/^\/+|\/+$/g, "") : "";
-      const path = permalink || `posts/${alias || post.slug || ""}`;
+      const path = permalink || `posts/${alias.replace(/^posts\//, '') || post.slug || ""}`;
       if (path.split("/").some((part: string) => !part || part === "." || part === ".." || part.includes("\\"))) return null;
       const resultUrl = "/" + path.split("/").map(encodeURIComponent).join("/") + "/";
       return { url: resultUrl, title: String(m.title || post.slug || ""), description: String(m.description || "") };

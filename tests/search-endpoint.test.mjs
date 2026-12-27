@@ -14,12 +14,14 @@ test('search checks every result against published Strapi content', async () => 
       {id:'published1',url:'/posts/visible/',title:'stale'},
       {id:'withdrawn1',url:'/posts/withdrawn/'},
       {id:'protected1',url:'/posts/protected/'},
+      {id:'hidden1',url:'/posts/hidden/'},
     ]});
     assert.ok(url.startsWith('http://cms/api/published-content/posts?'));
     assert.ok(!url.includes('status='));
     return Response.json({data:[
       {documentId:'published1',slug:'visible',metadata:{title:'Current',description:'Public'}},
       {documentId:'protected1',slug:'protected',metadata:{password:'secret'}},
+      {documentId:'hidden1',slug:'hidden',metadata:{hidden:true}},
     ],meta:{pagination:{pageCount:1}}});
   };
   try {

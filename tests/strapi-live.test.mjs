@@ -9,12 +9,14 @@ import test from "node:test";
 
 test("SSR reads all published Strapi pages and reflects edits and withdrawal", async () => {
   let docs = [
-    { documentId: "a", slug: "first", body: "First content", metadata: { title: "First title", published: "2026-10-01", tags: ["demo"] }, updatedAt: "2026-10-01T00:00:00Z" },
+    { documentId: "a", slug: "first", body: "First content", metadata: { title: "First title", published: "2026-10-01", tags: ["live-sidebar-tag"] }, updatedAt: "2026-10-01T00:00:00Z" },
     { documentId: "b", slug: "second", body: "Second content", metadata: { title: "Second title", published: "2026-10-02", tags: [] }, updatedAt: "2026-10-02T00:00:00Z" },
   ];
   const includeDir = await mkdtemp(join(process.cwd(), ".include-security-"));
   const secretFile = join(includeDir, "secret.txt");
   await writeFile(secretFile, "UNIQUE_INCLUDE_FILE_SECRET_6447");
+  let moments = [];
+  const snippets = [];
   let sawSecondPage = false;
   const cms = createServer((req, res) => {
     const url = new URL(req.url, "http://localhost");
@@ -33,7 +35,13 @@ test("SSR reads all published Strapi pages and reflects edits and withdrawal", a
       sawSecondPage ||= page === 2;
       res.setHeader("content-type", "application/json");
       res.end(JSON.stringify({ data: docs.slice(page - 1, page), meta: { pagination: { page, pageCount: docs.length } } }));
-    } else if (["/api/published-content/series-items", "/api/published-content/moments", "/api/published-content/snippets"].includes(url.pathname)) {
+    } else if (url.pathname === "/api/published-content/moments") {
+      res.setHeader("content-type", "application/json");
+      res.end(JSON.stringify({ data: moments, meta: { pagination: { page: 1, pageCount: 1 } } }));
+    } else if (url.pathname === "/api/published-content/snippets") {
+      res.setHeader("content-type", "application/json");
+      res.end(JSON.stringify({ data: snippets, meta: { pagination: { page: 1, pageCount: 1 } } }));
+    } else if (url.pathname === "/api/published-content/series-items") {
       res.setHeader("content-type", "application/json");
       res.end(JSON.stringify({ data: [], meta: { pagination: { page: 1, pageCount: 0 } } }));
     } else res.writeHead(404).end();
@@ -65,7 +73,15 @@ test("SSR reads all published Strapi pages and reflects edits and withdrawal", a
     assert.ok(matches.length, "static about page exposes the deferred sidebar");
     const sidebarUrls = matches.map((match) => match[1].replaceAll("&amp;", "&"));
     const sidebarBefore = await Promise.all(sidebarUrls.map(async (url) => { const r = await fetch(base + url); assert.equal(r.status, 200); return r.text(); }));
-    assert.match(sidebarBefore.join(""), /First title/);
+    assert.match(sidebarBefore.join(""), /live-sidebar-tag/);
+    assert.match(sidebarBefore.join(""), /widget-data\/calendar\.json/);
+    const calendar = async () => {
+      const result = await fetch(base + "/widget-data/calendar.json");
+      assert.equal(result.status, 200);
+      assert.equal(result.headers.get("cache-control"), "no-store");
+      return (await result.json()).postsByDate;
+    };
+    assert.equal((await calendar())["2026-10-01"][0].title, "First title");
     response = await fetch(`${base}/posts/first/`); const imageHtml = await response.text();
     assert.match(imageHtml, /\/uploads\/media\.png/); assert.match(imageHtml, /\/uploads\/cover\.png/); assert.ok(!imageHtml.includes(cmsOrigin), "internal CMS origin is not exposed");
     for (const path of ["/uploads/media.png", "/uploads/cover.png"]) {
@@ -93,20 +109,50 @@ test("SSR reads all published Strapi pages and reflects edits and withdrawal", a
     assert.equal(response.status, 400, "render endpoint rejects protected plaintext");
     response = await fetch(`${base}/api/internal/render/`, { method: "POST", headers: { authorization: "Bearer test-internal-token" }, body: JSON.stringify(renderRequest) });
     assert.equal(response.status, 200);
-    const snapshot = await response.json(); assert.equal(snapshot.version, 1); assert.match(snapshot.html, /First content/);
+    const snapshot = await response.json(); assert.equal(snapshot.version, 1); assert.match(snapshot.metadata.renderer, /\+ca1649d$/); assert.match(snapshot.html, /First content/);
     const reordered = { image: renderRequest.metadata.image, tags: renderRequest.metadata.tags, published: renderRequest.metadata.published, title: renderRequest.metadata.title };
     response = await fetch(`${base}/api/internal/render/`, { method: "POST", headers: { authorization: "Bearer test-internal-token" }, body: JSON.stringify({ body: renderRequest.body, metadata: reordered }) });
     assert.equal((await response.json()).sourceHash, snapshot.sourceHash, "object property order must not affect hashes");
     docs[0].metadata = reordered;
     docs[0].rendered = { ...snapshot, html: "<p>Stored snapshot marker</p>" };
     response = await fetch(`${base}/posts/first/`); assert.equal(response.status, 200); assert.match(await response.text(), /Stored snapshot marker/);
-    const includes = `Updated first content\n\n<!-- @include: ${basename(includeDir)}/secret.txt -->\n<!-- @include: ${secretFile} -->\n<!-- @include: ../secret.txt -->`;
+    docs[0].rendered.metadata = { ...snapshot.metadata, renderer: "shirones@0.1.7" };
+    response = await fetch(base + "/posts/first/");
+    assert.equal(response.status, 200);
+    const refreshed = await response.text();
+    assert.doesNotMatch(refreshed, /Stored snapshot marker/);
+    assert.match(refreshed, /First content/);
+    snippets.push({
+      slug: "gallery.md",
+      body: `![included](${cmsOrigin}/uploads/selected.png)\n![private](${cmsOrigin}/uploads/not-selected.png)`,
+    });
+    const includes = `Updated first content\n\n<!-- @include: gallery.md{1-1} -->\n<!-- @include: ${basename(includeDir)}/secret.txt -->\n<!-- @include: ${secretFile} -->\n<!-- @include: ../secret.txt -->`;
     response = await fetch(`${base}/api/internal/render/`, { method: "POST", headers: { authorization: "Bearer test-internal-token" }, body: JSON.stringify({ body: includes, metadata: renderRequest.metadata }) });
     assert.equal(response.status, 200); const safeRender = await response.json();
     assert.match(safeRender.html, /Updated first content/); assert.doesNotMatch(safeRender.html, /UNIQUE_INCLUDE_FILE_SECRET_6447/);
+    assert.match(safeRender.html, /\/uploads\/selected\.png/);
+    assert.ok(!safeRender.html.includes(cmsOrigin));
     docs[0] = { ...docs[0], body: includes, metadata: { ...docs[0].metadata, title: "Updated first title" }, updatedAt: "2026-10-03T00:00:00Z" };
     response = await fetch(`${base}/posts/first/`); assert.equal(response.status, 200); const updated = await response.text(); assert.match(updated, /Updated first content/); assert.doesNotMatch(updated, /UNIQUE_INCLUDE_FILE_SECRET_6447/);
+    assert.match(updated, /\/uploads\/selected\.png/);
+    assert.ok(!updated.includes(cmsOrigin));
+    assert.equal((await fetch(base + "/uploads/selected.png")).status, 200);
+    assert.equal((await fetch(base + "/uploads/not-selected.png")).status, 404);
+    assert.equal((await calendar())["2026-10-01"][0].title, "Updated first title");
+    for (const path of ["/rss.xml", "/atom.xml"]) {
+      response = await fetch(base + path);
+      assert.equal(response.status, 200);
+      const feed = await response.text();
+      assert.match(feed, /Updated first content/);
+      assert.match(feed, /\/uploads\/selected\.png/);
+      assert.ok(!feed.includes(cmsOrigin));
+      assert.doesNotMatch(feed, /UNIQUE_INCLUDE_FILE_SECRET_6447/);
+    }
+    snippets[0].body = "Updated snippet without image";
+    assert.equal((await fetch(base + "/uploads/selected.png")).status, 404);
+    assert.match(await (await fetch(base + "/posts/first/")).text(), /Updated snippet without image/);
     docs = docs.slice(1);
+    assert.equal((await calendar())["2026-10-01"], undefined);
     response = await fetch(base + "/uploads/cover.png"); assert.equal(response.status, 404, "withdrawn media is unavailable");
     response = await fetch(`${base}/posts/first/`); assert.equal(response.status, 404);
     docs.push(
@@ -132,12 +178,43 @@ test("SSR reads all published Strapi pages and reflects edits and withdrawal", a
     response = await login("secret-two", "pass-two"); assert.equal(response.status, 204);
     const cookieTwo = response.headers.get("set-cookie").split(";")[0];
     response = await fetch(base + "/uploads/private-two.png", { headers: { cookie: `${cookieOne}; ${cookieTwo}` } }); assert.equal(response.status, 200);
+    // Sharing a slug and password must not grant access across content types.
+    moments = [{
+      slug: "secret-one", documentId: "p", body: "UNIQUE_MOMENT_BODY\n\n<!-- @include: private.md -->",
+      metadata: { published: "2026-10-01", encrypted: true, password: "pass-one", images: [{ src: "/uploads/moment.png" }] },
+    }];
+    snippets.push({ slug: "private.md", body: `![private](${cmsOrigin}/uploads/included-private.png)` });
+    response = await fetch(base + "/moments/");
+    assert.equal(response.status, 200);
+    const momentPage = await response.text();
+    assert.match(momentPage, /moment-secret-one/);
+    assert.doesNotMatch(momentPage, /pass-one|UNIQUE_MOMENT_BODY|moment\.png|included-private\.png/);
+    const mediaStatus = async (path, cookie) => (await fetch(base + path, { headers: { cookie } })).status;
+    assert.equal(await mediaStatus("/uploads/moment.png", cookieOne), 404);
+    assert.equal((await fetch(base + "/uploads/included-private.png")).status, 404);
+    assert.equal(await mediaStatus("/uploads/included-private.png", cookieOne), 404);
+    response = await fetch(base + "/api/protected-media/session/", {
+      method: "POST", headers: { origin: "https://hyperbola.cc", "content-type": "application/json" },
+      body: JSON.stringify({ kind: "moment", slug: "secret-one", password: "pass-one" }),
+    });
+    assert.equal(response.status, 204);
+    const momentCookie = response.headers.get("set-cookie").split(";")[0];
+    assert.equal(await mediaStatus("/uploads/moment.png", momentCookie), 200);
+    assert.equal(await mediaStatus("/uploads/included-private.png", momentCookie), 200);
+    assert.equal(await mediaStatus("/uploads/private-one.png", momentCookie), 404);
+    moments[0].metadata.password = "";
+    const invalidMoment = await fetch(base + "/moments/");
+    assert.ok([404, 500].includes(invalidMoment.status), "invalid encrypted moment fails closed");
+    assert.doesNotMatch(await invalidMoment.text(), /UNIQUE_MOMENT_BODY|moment\.png/);
+    assert.equal(await mediaStatus("/uploads/moment.png", momentCookie), 404);
+    assert.equal(await mediaStatus("/uploads/included-private.png", momentCookie), 404);
+    moments = [];
     docs.find((doc) => doc.slug === "secret-one").metadata.password = "changed";
     response = await fetch(base + "/uploads/private-one.png", { headers: { cookie: cookieOne } }); assert.equal(response.status, 404, "password change invalidates the session immediately");
     docs = docs.filter((doc) => doc.slug !== "secret-two");
     response = await fetch(base + "/uploads/private-two.png", { headers: { cookie: cookieTwo } }); assert.equal(response.status, 404, "withdrawal invalidates the session immediately");
     const sidebarAfter = await Promise.all(sidebarUrls.map(async (url) => { const r = await fetch(base + url); assert.equal(r.status, 200); return r.text(); }));
-    assert.doesNotMatch(sidebarAfter.join(""), /First title/);
+    assert.doesNotMatch(sidebarAfter.join(""), /live-sidebar-tag/);
     response = await fetch(`${base}/archive/`); assert.equal(response.status, 200); const archive = await response.text(); const at = archive.indexOf("First title"); assert.equal(at, -1, at < 0 ? "" : archive.slice(at - 200, at + 200));
   } finally { child.kill(); cms.close(); await once(cms, "close"); await rm(includeDir, { recursive: true, force: true }); }
 });

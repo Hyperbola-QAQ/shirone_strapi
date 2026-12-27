@@ -1,5 +1,6 @@
 import type { APIRoute } from 'astro';
 import { sitemapDocument, sitemapIndex } from './build.mjs';
+import { isSitemapPageAllowed } from '@/config/sitemapFilter';
 import { sitemapContent } from './content.mjs';
 
 export const prerender = false;
@@ -9,7 +10,7 @@ export const GET: APIRoute = async ({ url }) => {
   if (url.pathname.endsWith('/sitemap-index.xml')) return new Response(sitemapIndex(origin), { headers });
   try {
     const { postPaths, seriesSlugs } = await sitemapContent();
-    return new Response(sitemapDocument(origin, postPaths, seriesSlugs), { headers });
+    return new Response(sitemapDocument(origin, postPaths, seriesSlugs, isSitemapPageAllowed), { headers });
   } catch {
     return new Response('Sitemap unavailable', { status: 503, headers });
   }

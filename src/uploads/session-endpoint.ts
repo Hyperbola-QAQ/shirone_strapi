@@ -21,14 +21,17 @@ export const POST: APIRoute = async ({ request }) => {
     for (;;) { const part = await reader.read(); if (part.done) break; size += part.value.byteLength; if (size > limit) { await reader.cancel(); return failure(413); } chunks.push(part.value); }
     const value = JSON.parse(Buffer.concat(chunks).toString("utf8"));
     if (!value || typeof value.slug !== "string" || value.slug.length > 512 || typeof value.password !== "string" || value.password.length > 1024) return failure(400);
-    const docs = await getPublishedDocuments("posts");
+    const kind = value.kind ?? "post";
+    if (kind !== "post" && kind !== "moment") return failure(400);
+    const scope = kind + ":" + value.slug;
+    const docs = await getPublishedDocuments(kind === "moment" ? "moments" : "posts");
     const doc = docs.find((item) => item.slug === value.slug && !item.metadata?.draft);
     const actual = doc?.metadata?.password;
     if (actual === undefined || !passwordMatches(secret, String(actual), value.password)) return failure(404);
-    const token = createMediaToken(secret, value.slug, String(actual), Date.now(), `${doc?.documentId ?? ""}\0${doc?.updatedAt ?? ""}`);
+    const token = createMediaToken(secret, scope, String(actual), Date.now(), `${doc?.documentId ?? ""}\0${doc?.updatedAt ?? ""}`);
     const secure = new URL(siteConfig.site).protocol === "https:" ? "; Secure" : "";
     return new Response(null, { status: 204, headers: {
-      "Cache-Control": "no-store", "Set-Cookie": `${cookieName(value.slug)}=${token}; Path=/; Max-Age=${sessionTtlSeconds}; HttpOnly; SameSite=Lax${secure}`,
+      "Cache-Control": "no-store", "Set-Cookie": `${cookieName(scope)}=${token}; Path=/; Max-Age=${sessionTtlSeconds}; HttpOnly; SameSite=Lax${secure}`,
     } });
   } catch { return failure(404); }
 };

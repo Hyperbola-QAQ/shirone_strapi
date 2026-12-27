@@ -54,11 +54,11 @@ async function task(method, path, body) {
 function indexDocument(post) {
   if (post?.documentId === READY_ID) throw new Error('Reserved search document ID collision');
   const m = post?.metadata || {};
-  if (!post?.documentId || !post?.slug || !post.publishedAt || m.draft || m.encrypted || (m.password !== undefined && String(m.password).trim())) return null;
+  if (!post?.documentId || !post?.slug || !post.publishedAt || m.draft || m.hidden || m.encrypted || (m.password !== undefined && String(m.password).trim())) return null;
   // These are internal paths only; reject a hostile or malformed permalink.
   const permalink = typeof m.permalink === 'string' ? m.permalink.trim().replace(/^\/+|\/+$/g, '') : '';
   const alias = typeof m.alias === 'string' ? m.alias.trim().replace(/^\/+|\/+$/g, '') : '';
-  const raw = permalink || `posts/${alias || post.slug}`;
+  const raw = permalink || `posts/${alias.replace(/^posts\//, '') || post.slug}`;
   if (raw.split('/').some((segment) => !segment || segment === '.' || segment === '..')) return null;
   const path = '/' + raw.split('/').map(encodeURIComponent).join('/') + '/';
   return { id: post.documentId, kind: 'post', url: path, title: String(m.title || post.slug), description: String(m.description || ''), body: String(post.body || ''), tags: Array.isArray(m.tags) ? m.tags.map(String) : [], updatedAt: post.updatedAt || '' };

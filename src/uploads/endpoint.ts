@@ -1,5 +1,5 @@
 import type { APIRoute } from "astro";
-import { getPublishedDocuments } from "../strapi/client";
+import { getPublishedDocuments, resolvePublishedBody, type CmsDocument } from "../strapi/client";
 import { uploadPath, publiclyReferences, referencesMedia } from "./policy.mjs";
 import { documentHasSession } from "./session.mjs";
 import { siteConfig } from "@/config";
@@ -7,6 +7,29 @@ import { hasAdminMediaAccess } from "./admin-media.mjs";
 
 export const prerender = false;
 const missing = () => new Response(null, { status: 404, headers: { "Cache-Control": "no-store" } });
+
+async function canReadMedia(path: string, origins: string[], cookies: string | null) {
+  const [posts, series, moments] = await Promise.all([
+    getPublishedDocuments("posts"), getPublishedDocuments("series-items"), getPublishedDocuments("moments"),
+  ]);
+  const secret = process.env.PROTECTED_MEDIA_SESSION_SECRET;
+  const allowed = (doc: CmsDocument, kind?: "post" | "moment") =>
+    publiclyReferences(doc, path, origins) ||
+    (kind && documentHasSession(secret, cookies, doc, kind) && referencesMedia(doc, path, origins));
+  const groups = [[posts, "post"], [series, undefined], [moments, "moment"]] as const;
+  if (groups.some(([docs, kind]) => docs.some((doc) => allowed(doc, kind)))) return true;
+
+  // Snippets have no independent public URL. Check the expanded selection
+  // against the referring document's visibility and session.
+  for (const [docs, kind] of groups) {
+    for (const doc of docs) {
+      if (!doc.body?.includes("@include:")) continue;
+      if (allowed({ ...doc, body: await resolvePublishedBody(doc.body) }, kind)) return true;
+    }
+  }
+  return false;
+}
+
 const serve: APIRoute = async ({ request }) => {
   const pathname = new URL(request.url).pathname;
   const path = uploadPath(pathname.slice("/uploads/".length));
@@ -15,14 +38,8 @@ const serve: APIRoute = async ({ request }) => {
   try {
     const origin = new URL(base).origin;
     const publicOrigin = new URL(siteConfig.site).origin;
-    const groups = await Promise.all([getPublishedDocuments("posts"), getPublishedDocuments("series-items"), getPublishedDocuments("moments")]);
-    const origins = [origin, publicOrigin];
-    const cookies = request.headers.get("cookie");
-    const secret = process.env.PROTECTED_MEDIA_SESSION_SECRET;
     const adminAuthorized = await hasAdminMediaAccess(request, base, path);
-    const authorized = adminAuthorized || groups.some((docs) => docs.some((doc) => publiclyReferences(doc, path, origins))) ||
-      groups[0].some((doc) => documentHasSession(secret, cookies, doc) && referencesMedia(doc, path, origins));
-    if (!authorized) return missing();
+    if (!adminAuthorized && !await canReadMedia(path, [origin, publicOrigin], request.headers.get("cookie"))) return missing();
     const upstreamHeaders = new Headers();
     const range = request.headers.get("range");
     if (range && /^bytes=\d*-\d*$/.test(range) && range !== "bytes=-") upstreamHeaders.set("range", range);

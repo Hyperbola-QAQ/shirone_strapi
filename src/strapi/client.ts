@@ -1,4 +1,5 @@
 import { AsyncLocalStorage } from "node:async_hooks";
+import { expandPublishedIncludes } from "./includes.mjs";
 
 /** Server-only Strapi 5 REST client. Published content is always requested. */
 export type CmsKind = "posts" | "series-items" | "moments" | "snippets";
@@ -9,6 +10,23 @@ export interface CmsDocument {
   metadata?: Record<string, unknown> | null;
   updatedAt?: string;
   rendered?: { html?: unknown; metadata?: unknown; sourceHash?: unknown; version?: unknown } | null;
+}
+
+export function rewriteUploadUrls(text: string): string {
+  if (!process.env.STRAPI_URL) return text;
+  const origin = new URL(process.env.STRAPI_URL).origin;
+  return text.replaceAll(`${origin}/uploads/`, "/uploads/");
+}
+
+// Rendering and media authorization must see the same selected snippet lines.
+export async function resolvePublishedBody(
+  source: string,
+  read = getPublishedDocuments,
+): Promise<string> {
+  const expanded = source.includes("@include:")
+    ? expandPublishedIncludes(source, await read("snippets"))
+    : source;
+  return rewriteUploadUrls(expanded);
 }
 
 // A fresh map is installed for each Astro request. Never reuse published

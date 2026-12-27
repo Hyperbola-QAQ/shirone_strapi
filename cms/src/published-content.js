@@ -3,9 +3,9 @@
 const { sourceHash } = require('./source-hash');
 
 const PUBLIC_FIELDS = {
-  posts: ['title','published','publishedAt','updated','updatedAt','pinned','draft','comment','description','image','tags','category','series','seriesOrder','lang','encrypted','password','passwordHint','hideHomeContent','alias','permalink'],
+  posts: ['title','published','publishedAt','updated','updatedAt','pinned','draft','hidden','license','comment','description','image','tags','category','series','seriesOrder','lang','encrypted','password','passwordHint','hideHomeContent','alias','permalink'],
   'series-items': ['title','status','defaultCategory'],
-  moments: ['published','pinned','location','mood','tags','images','draft'],
+  moments: ['published','pinned','location','mood','tags','images','draft','encrypted','password','passwordHint'],
   snippets: ['draft'],
 };
 const TYPES = { posts: 'api::post.post', 'series-items': 'api::series-item.series-item', moments: 'api::moment.moment', snippets: 'api::snippet.snippet' };
@@ -27,7 +27,8 @@ function safeSnapshot(doc, metadata) {
   const headers = Array.isArray(source.headings) ? source.headings.map((heading) => ({ depth: heading.depth, slug: heading.slug, text: heading.text })) : [];
   const strings = (value) => Array.isArray(value) ? value.filter((item) => typeof item === 'string') : [];
   return { version: 1, html: snapshot.html, sourceHash: snapshot.sourceHash,
-    metadata: { headings: headers, localImagePaths: strings(source.localImagePaths), remoteImagePaths: strings(source.remoteImagePaths), frontmatter } };
+    metadata: { renderer: typeof source.renderer === 'string' ? source.renderer : undefined,
+      headings: headers, localImagePaths: strings(source.localImagePaths), remoteImagePaths: strings(source.remoteImagePaths), frontmatter } };
 }
 
 function documentForSsr(kind, doc) {

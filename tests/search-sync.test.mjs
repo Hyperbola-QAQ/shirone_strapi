@@ -7,7 +7,7 @@ const { indexDocument, reconcile, rebuild } = require('../cms/src/search/meilise
 const post = { documentId: 'doc123', slug: 'Tech/示例', publishedAt: '2026-01-01', body: '公开正文', metadata: { title: '标题', tags: ['标签'] } };
 test('only published, unprotected documents become searchable', () => {
   assert.equal(indexDocument(post).url, '/posts/Tech/%E7%A4%BA%E4%BE%8B/');
-  for (const change of [{publishedAt: null}, {metadata: {draft: true}}, {metadata: {encrypted: true}}, {metadata: {password: 'secret'}}]) assert.equal(indexDocument({...post, ...change}), null);
+  for (const change of [{publishedAt: null}, {metadata: {draft: true}}, {metadata: {hidden: true}}, {metadata: {encrypted: true}}, {metadata: {password: 'secret'}}]) assert.equal(indexDocument({...post, ...change}), null);
   assert.equal(indexDocument({...post, metadata: {permalink: '../unsafe'}}), null);
 });
 

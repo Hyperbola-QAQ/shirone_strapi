@@ -1,6 +1,7 @@
 import type { APIRoute } from "astro";
 import { timingSafeEqual } from "node:crypto";
-import { renderContent } from "./render";
+import { resolvePublishedBody } from "./client";
+import { contentSourceHash, renderContent } from "./render";
 
 export const prerender = false;
 const LIMIT_BYTES = 1024 * 1024;
@@ -34,8 +35,9 @@ export const POST: APIRoute = async ({ request }) => {
     if (typeof body !== "string" || !metadata || typeof metadata !== "object" || Array.isArray(metadata)) return respond(400);
     const frontmatter = metadata as Record<string, unknown>;
     if (frontmatter.encrypted || (frontmatter.password !== undefined && String(frontmatter.password).trim())) return respond(400);
-    const rendered = await renderContent(body, frontmatter);
-    return Response.json(rendered, { headers: { "Cache-Control": "no-store" } });
+    const rendered = await renderContent(await resolvePublishedBody(body), frontmatter);
+    const snapshot = { ...rendered, sourceHash: contentSourceHash(body, frontmatter), version: 1 };
+    return Response.json(snapshot, { headers: { "Cache-Control": "no-store" } });
   } catch {
     return respond(500);
   } finally { active--; }
